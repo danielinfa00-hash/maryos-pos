@@ -13,23 +13,24 @@ import { fetchSales } from './salesService'
 import { getDateRange } from '../utils/formatters'
 
 /** Obtiene la sesión de caja abierta actual */
-export async function fetchOpenCashSession() {
+export async function fetchOpenCashSession(userId = null) {
   if (isSupabaseConfigured) {
-    const { data, error } = await supabase
+    let query = supabase
       .from('cash_sessions')
       .select('*, cash_movements(*)')
       .eq('is_open', true)
-      .maybeSingle()
+    if (userId) query = query.eq('user_id', userId)
+    const { data, error } = await query.maybeSingle()
 
     if (error) handleSupabaseError(error, 'fetchOpenCashSession')
     return data
   }
 
-  return getLocalTable('cash_sessions').find((s) => s.is_open) || null
+  return getLocalTable('cash_sessions').find((s) => s.is_open && (!userId || s.user_id === userId)) || null
 }
 
 /** Abre caja con monto inicial */
-export async function openCashSession(openingAmount) {
+export async function openCashSession(openingAmount, userId = null) {
   const record = {
     opening_amount: openingAmount,
     total_sales: 0,
@@ -37,6 +38,7 @@ export async function openCashSession(openingAmount) {
     total_transfer: 0,
     is_open: true,
     opened_at: new Date().toISOString(),
+    user_id: userId,
   }
 
   if (isSupabaseConfigured) {
@@ -84,11 +86,9 @@ export async function calculateCashSummary(session) {
 
   const totalSales = sales.reduce((sum, s) => sum + Number(s.total), 0)
   const totalCash = sales
-    .filter((s) => s.payment_method === PAYMENT_METHOD.CASH)
-    .reduce((sum, s) => sum + Number(s.total), 0)
+    .reduce((sum, s) => sum + (s.payment_method === PAYMENT_METHOD.CASH ? Number(s.total) : s.payment_method === PAYMENT_METHOD.MIXED ? Number(s.total) - Number(s.transfer_amount || 0) : 0), 0)
   const totalTransfer = sales
-    .filter((s) => s.payment_method === PAYMENT_METHOD.TRANSFER)
-    .reduce((sum, s) => sum + Number(s.total), 0)
+    .reduce((sum, s) => sum + (s.payment_method === PAYMENT_METHOD.TRANSFER ? Number(s.total) : s.payment_method === PAYMENT_METHOD.MIXED ? Number(s.transfer_amount || 0) : 0), 0)
 
   let movements = []
   if (isSupabaseConfigured) {

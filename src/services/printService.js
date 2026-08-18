@@ -25,6 +25,7 @@ export function generateTicketText(sale, items, restaurantName = 'Maryos POS') {
   if (sale.restaurant_tables?.name || sale.table_name) {
     lines.push(`Mesa: ${sale.restaurant_tables?.name || sale.table_name}`)
   }
+  if (sale.customer_name) lines.push(`Cliente: ${truncateText(sale.customer_name, 23)}`)
   lines.push(divider)
 
   items.forEach((item) => {
@@ -37,9 +38,16 @@ export function generateTicketText(sale, items, restaurantName = 'Maryos POS') {
 
   lines.push(divider)
   lines.push(`TOTAL:${formatCurrency(sale.total).padStart(26)}`)
+  if (Number(sale.delivery_fee) > 0) lines.push(`Domicilio: ${formatCurrency(sale.delivery_fee)}`)
+  if (Number(sale.discount_amount) > 0) lines.push(`Descuento: -${formatCurrency(sale.discount_amount)}`)
+  if (Number(sale.tip_amount) > 0) lines.push(`Propina: ${formatCurrency(sale.tip_amount)}`)
   lines.push(`Pago: ${PAYMENT_METHOD_LABELS[sale.payment_method] || sale.payment_method}`)
 
-  if (sale.payment_method === 'efectivo') {
+  if (sale.payment_method === 'mixto') {
+    lines.push(`Transferencia: ${formatCurrency(sale.transfer_amount)}`)
+    lines.push(`Efectivo recibido: ${formatCurrency(sale.cash_received)}`)
+    lines.push(`Cambio: ${formatCurrency(sale.change_amount)}`)
+  } else if (sale.payment_method === 'efectivo') {
     lines.push(`Recibido: ${formatCurrency(sale.cash_received)}`)
     lines.push(`Cambio: ${formatCurrency(sale.change_amount)}`)
   }
@@ -92,6 +100,14 @@ export function printTicket(sale, items, restaurantName = 'Maryos POS') {
     </html>
   `)
   printWindow.document.close()
+}
+
+export function printKitchenOrder(item) {
+  const content = [`COCINA`, item.orders?.restaurant_tables?.name || 'Pedido', `${item.quantity} x ${item.product_name}`, item.notes ? `OBS: ${item.notes}` : ''].join('\n')
+  const win = window.open('', '_blank', 'width=420,height=600')
+  if (!win) return
+  win.document.write(`<pre style="font:700 18px monospace;white-space:pre-wrap">${content.replace(/</g, '&lt;')}</pre><script>print();close()</script>`)
+  win.document.close()
 }
 
 /**

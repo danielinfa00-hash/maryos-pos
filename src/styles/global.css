@@ -192,21 +192,39 @@ textarea {
   grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
   gap: 1rem;
 }
+.section-title { margin: 1.25rem 0 .75rem; }
+.quick-orders-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: .75rem; }
+.quick-order-card { display: flex; align-items: center; justify-content: space-between; gap: .75rem; }
+.quick-order-card div { display: flex; flex-direction: column; }
+.quick-order-card small { color: var(--text-muted); }
 
 /* Pedido por mesa */
 .table-order-page {
   display: grid;
-  grid-template-columns: 1fr 380px;
+  grid-template-columns: 1fr;
+  grid-template-rows: auto 1fr;
   gap: 1rem;
   height: calc(100vh - var(--header-height) - 3rem);
   min-height: 500px;
 }
+
+.order-workspace-header { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.order-workspace-header div { display: flex; flex-direction: column; }
+.order-workspace-header small { color: var(--text-muted); }
+.cart-drawer-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,.45); z-index: 60; }
+.cart-drawer { position: fixed; z-index: 61; top: 0; right: 0; width: min(430px, 100vw); height: 100vh; padding: 1rem; background: var(--bg-primary); transform: translateX(105%); transition: transform .22s ease; overflow: hidden; }
+.cart-drawer--open { transform: translateX(0); }
+.cart-drawer__close { position: absolute; right: 1.4rem; top: 1.3rem; z-index: 2; color: var(--text-primary); }
+.payment-adjustments { display: grid; grid-template-columns: 1fr 1fr; gap: .75rem; margin-bottom: 1rem; }
+.settings-hint { margin-top: 1rem; font-size: .875rem; }
 
 .table-order-page__products {
   overflow: hidden;
   display: flex;
   flex-direction: column;
 }
+
+@media (max-width: 600px) { .payment-adjustments { grid-template-columns: 1fr; } }
 
 .table-order-page__order {
   overflow: hidden;
@@ -370,6 +388,13 @@ textarea {
   width: 100%;
   color: var(--text-primary);
 }
+.sale-status { display: inline-block; padding: .2rem .55rem; border-radius: 999px; font-size: .75rem; font-weight: 700; }
+.sale-status--paid { color: var(--success); background: color-mix(in srgb, var(--success) 12%, transparent); }
+.sale-status--cancelled { color: var(--danger); background: color-mix(in srgb, var(--danger) 12%, transparent); }
+.void-detail { display: block; margin-top: .25rem; color: var(--text-muted); max-width: 240px; }
+.delivery-payment-option { display: flex; align-items: center; gap: .75rem; padding: .85rem; margin-bottom: 1rem; border: 1px solid var(--border); border-radius: var(--radius-sm); cursor: pointer; }
+.delivery-payment-option span { display: flex; flex-direction: column; }
+.delivery-payment-option small { color: var(--text-muted); }
 
 /* Cash */
 .cash-actions {

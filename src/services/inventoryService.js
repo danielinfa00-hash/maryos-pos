@@ -162,13 +162,18 @@ export async function deductInventoryForSale(orderItems) {
   }
 
   const items = await fetchInventoryItems()
+  const recipes = isSupabaseConfigured ? (await supabase.from('recipes').select('*')).data || [] : getLocalTable('recipes')
+  const recipeItems = isSupabaseConfigured ? (await supabase.from('recipe_items').select('*')).data || [] : getLocalTable('recipe_items')
 
   for (const orderItem of orderItems) {
-    const recipe = demoRecipes[orderItem.product_name]
+    const savedRecipe = recipes.find((r) => r.product_id === orderItem.product_id)
+    const recipe = savedRecipe
+      ? recipeItems.filter((ri) => ri.recipe_id === savedRecipe.id).map((ri) => ({ id: ri.inventory_item_id, qty: Number(ri.quantity) }))
+      : demoRecipes[orderItem.product_name]
     if (!recipe) continue
 
     for (const ingredient of recipe) {
-      const invItem = items.find((i) => i.name === ingredient.name)
+      const invItem = items.find((i) => ingredient.id ? i.id === ingredient.id : i.name === ingredient.name)
       if (!invItem) continue
 
       const totalQty = ingredient.qty * orderItem.quantity
@@ -178,6 +183,26 @@ export async function deductInventoryForSale(orderItems) {
         quantity: totalQty,
         reference: `Venta: ${orderItem.product_name}`,
       })
+    }
+  }
+}
+
+export async function getUnavailableProductIds() {
+  const [inventory, recipes, recipeItems] = await Promise.all([
+    fetchInventoryItems(),
+    isSupabaseConfigured ? supabase.from('recipes').select('*').then(({ data }) => data || []) : Promise.resolve(getLocalTable('recipes')),
+    isSupabaseConfigured ? supabase.from('recipe_items').select('*').then(({ data }) => data || []) : Promise.resolve(getLocalTable('recipe_items')),
+  ])
+  return recipes.filter((recipe) => recipeItems.filter((item) => item.recipe_id === recipe.id).some((item) => Number(inventory.find((inv) => inv.id === item.inventory_item_id)?.current_stock || 0) < Number(item.quantity))).map((recipe) => recipe.product_id)
+}
+
+export async function restoreInventoryForSale(orderItems) {
+  const recipes = isSupabaseConfigured ? (await supabase.from('recipes').select('*')).data || [] : getLocalTable('recipes')
+  const recipeItems = isSupabaseConfigured ? (await supabase.from('recipe_items').select('*')).data || [] : getLocalTable('recipe_items')
+  for (const orderItem of orderItems) {
+    const recipe = recipes.find((r) => r.product_id === orderItem.product_id)
+    for (const ingredient of recipeItems.filter((item) => item.recipe_id === recipe?.id)) {
+      await registerInventoryMovement({ inventoryItemId: ingredient.inventory_item_id, movementType: INVENTORY_MOVEMENT.ENTRY, quantity: Number(ingredient.quantity) * orderItem.quantity, reference: `Anulación: ${orderItem.product_name}` })
     }
   }
 }

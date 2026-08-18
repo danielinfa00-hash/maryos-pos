@@ -2,7 +2,7 @@
  * Servicio de categorías y productos del menú.
  */
 import { supabase, isSupabaseConfigured, handleSupabaseError } from '../supabase/client'
-import { getLocalTable, insertLocal, updateLocal, generateId } from './localStorage'
+import { getLocalTable, insertLocal, updateLocal, deleteLocal, generateId } from './localStorage'
 
 /** Obtiene categorías activas */
 export async function fetchCategories() {
@@ -90,4 +90,14 @@ export async function updateProduct(id, updates) {
   }
 
   return updateLocal('products', id, updates)
+}
+
+/** Elimina un producto. Las ventas históricas conservan nombre y precio. */
+export async function deleteProduct(id) {
+  if (isSupabaseConfigured) {
+    const { error } = await supabase.from('products').delete().eq('id', id)
+    if (error) handleSupabaseError(error, 'deleteProduct')
+    return
+  }
+  deleteLocal('products', id)
 }

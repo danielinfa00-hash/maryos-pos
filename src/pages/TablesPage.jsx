@@ -4,7 +4,7 @@
  */
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { Plus } from 'lucide-react'
+import { Plus, ShoppingBag } from 'lucide-react'
 import { useTables } from '../contexts/TablesContext'
 import { useNotification } from '../contexts/NotificationContext'
 import TableCard from '../components/tables/TableCard'
@@ -14,8 +14,12 @@ import ConfirmModal from '../components/ui/ConfirmModal'
 import Input from '../components/ui/Input'
 import Loading from '../components/ui/Loading'
 import EmptyState from '../components/ui/EmptyState'
+import Card from '../components/ui/Card'
 import * as ordersService from '../services/ordersService'
 import * as tablesService from '../services/tablesService'
+import { ORDER_TYPE } from '../utils/constants'
+import { ORDER_TYPE_LABELS } from '../utils/constants'
+import { formatCurrency } from '../utils/formatters'
 
 export default function TablesPage() {
   const navigate = useNavigate()
@@ -25,9 +29,12 @@ export default function TablesPage() {
   const [modal, setModal] = useState({ open: false, mode: 'create', table: null, name: '' })
   const [deleteTarget, setDeleteTarget] = useState(null)
   const [saving, setSaving] = useState(false)
+  const [quickOrder, setQuickOrder] = useState({ open: false, orderType: ORDER_TYPE.TAKEOUT })
+  const [quickOrders, setQuickOrders] = useState([])
 
   useEffect(() => {
     loadTables()
+    ordersService.fetchActiveNonTableOrders().then(setQuickOrders)
   }, [loadTables])
 
   const openCreateModal = () => {
@@ -90,6 +97,15 @@ export default function TablesPage() {
     }
   }
 
+  const createQuickOrder = async () => {
+    setSaving(true)
+    try {
+      const order = await ordersService.createOrder(null, quickOrder)
+      setQuickOrder((prev) => ({ ...prev, open: false }))
+      navigate(`/pedidos/${order.id}`)
+    } catch (err) { notify.error(err.message) } finally { setSaving(false) }
+  }
+
   if (loading) return <Loading />
 
   return (
@@ -99,10 +115,10 @@ export default function TablesPage() {
           <h2>Mesas</h2>
           <p>Gestiona mesas y pedidos</p>
         </div>
-        <Button onClick={openCreateModal}>
-          <Plus size={18} /> Nueva mesa
-        </Button>
+        <div className="cash-actions"><Button variant="secondary" onClick={() => setQuickOrder((prev) => ({ ...prev, open: true }))}><ShoppingBag size={18} /> Para llevar</Button><Button onClick={openCreateModal}><Plus size={18} /> Nueva mesa</Button></div>
       </div>
+
+      {quickOrders.length > 0 && <><h3 className="section-title">Pedidos fuera de mesa</h3><div className="quick-orders-grid">{quickOrders.map((order) => <Card key={order.id} className="quick-order-card"><div><strong>{ORDER_TYPE_LABELS[order.order_type]}</strong><small>{order.customer_name || 'Sin nombre'} · {order.order_items?.length || 0} productos</small></div><strong>{formatCurrency(order.total)}</strong><Button size="sm" onClick={() => navigate(`/pedidos/${order.id}`)}>Abrir</Button></Card>)}</div></>}
 
       {tables.length === 0 ? (
         <EmptyState
@@ -155,6 +171,7 @@ export default function TablesPage() {
         message={`¿Eliminar ${deleteTarget?.name}? Esta acción no se puede deshacer.`}
         confirmText="Eliminar"
       />
+      <Modal isOpen={quickOrder.open} onClose={() => setQuickOrder((prev) => ({ ...prev, open: false }))} title="Pedido para llevar" footer={<><Button variant="secondary" onClick={() => setQuickOrder((prev) => ({ ...prev, open: false }))}>Cancelar</Button><Button onClick={createQuickOrder} loading={saving}>Crear pedido</Button></>}><p>Se creará un pedido sin mesa. El domicilio, si aplica, se agrega al momento de cobrar.</p></Modal>
     </div>
   )
 }

@@ -7,6 +7,10 @@
 const STORAGE_KEY = 'maryos_pos_data'
 
 const defaultData = {
+  users: [
+    { id: 'user_admin', full_name: 'Administrador', email: 'admin@maryos.local', role: 'administrador', pin_hash: '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', permissions: {}, is_active: true },
+    { id: 'user_general', full_name: 'Usuario general', email: 'usuario@maryos.local', role: 'general', pin_hash: '03ac674216f3e15c761ee1a5e255f067953623c8b388b4459e13f978d7c846f4', permissions: { dashboard: true, tables: true, kitchen: true, cash: true }, is_active: true },
+  ],
   restaurant_tables: [
     { id: 't1', name: 'Mesa 1', status: 'libre', total_amount: 0, item_count: 0, sort_order: 1, is_active: true },
     { id: 't2', name: 'Mesa 2', status: 'libre', total_amount: 0, item_count: 0, sort_order: 2, is_active: true },
@@ -85,6 +89,7 @@ const defaultData = {
   inventory_movements: [],
   cash_sessions: [],
   cash_movements: [],
+  audit_logs: [],
   settings: [
     { key: 'restaurant', value: { name: 'Maryos POS', address: 'Calle Demo 123', phone: '300 000 0000', tax_rate: 0 } },
     { key: 'printer', value: { width_mm: 58, enabled: true } },
@@ -95,7 +100,12 @@ const defaultData = {
 function loadData() {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    if (stored) return JSON.parse(stored)
+    if (stored) {
+      const parsed = JSON.parse(stored)
+      const defaultPin = defaultData.users[0].pin_hash
+      const users = (parsed.users || structuredClone(defaultData.users)).map((user) => ({ ...user, pin_hash: user.pin_hash || defaultPin }))
+      return { ...structuredClone(defaultData), ...parsed, users, audit_logs: parsed.audit_logs || [] }
+    }
   } catch {
     // Si localStorage está corrupto, reiniciar
   }

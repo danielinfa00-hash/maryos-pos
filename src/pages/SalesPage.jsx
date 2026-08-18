@@ -3,12 +3,14 @@
  * Muestra pedidos pendientes y en preparación.
  */
 import { useEffect, useState } from 'react'
+import { Printer } from 'lucide-react'
 import * as ordersService from '../services/ordersService'
 import Loading from '../components/ui/Loading'
 import Badge from '../components/ui/Badge'
 import Button from '../components/ui/Button'
 import { ORDER_STATUS } from '../utils/constants'
 import { useNotification } from '../contexts/NotificationContext'
+import { printKitchenOrder } from '../services/printService'
 
 export default function SalesPage() {
   const [items, setItems] = useState([])
@@ -56,6 +58,7 @@ export default function SalesPage() {
               {item.notes && <p className="kitchen-card__notes">Obs: {item.notes}</p>}
               <span>Cantidad: {item.quantity}</span>
               <div className="kitchen-card__actions">
+                <Button size="sm" variant="ghost" onClick={() => printKitchenOrder(item)}><Printer size={15} /> Cocina</Button>
                 {item.status === ORDER_STATUS.PENDING && (
                   <Button size="sm" onClick={() => updateStatus(item.id, ORDER_STATUS.PREPARING)}>
                     Preparar

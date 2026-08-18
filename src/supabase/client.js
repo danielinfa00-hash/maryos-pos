@@ -6,7 +6,9 @@
 import { createClient } from '@supabase/supabase-js'
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL
-const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY
+// Las claves publicables son el formato recomendado actualmente por Supabase.
+// Se conserva la variable ANON para no interrumpir instalaciones existentes.
+const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || import.meta.env.VITE_SUPABASE_ANON_KEY
 
 /** true cuando Supabase está configurado correctamente */
 export const isSupabaseConfigured = Boolean(

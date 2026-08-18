@@ -2,8 +2,8 @@
  * Historial de ventas con filtros y búsqueda.
  */
 import { useEffect, useState } from 'react'
-import { Search, Eye, Printer } from 'lucide-react'
-import { fetchSales, fetchSaleById } from '../services/salesService'
+import { Search, Eye, Ban } from 'lucide-react'
+import { fetchSales, fetchSaleById, voidSale } from '../services/salesService'
 import { formatCurrency, formatDateTime, getDateRange } from '../utils/formatters'
 import { PAYMENT_METHOD_LABELS } from '../utils/constants'
 import Card from '../components/ui/Card'
@@ -11,6 +11,9 @@ import Button from '../components/ui/Button'
 import Modal from '../components/ui/Modal'
 import Loading from '../components/ui/Loading'
 import InvoicePreview from '../components/sales/InvoicePreview'
+import ConfirmModal from '../components/ui/ConfirmModal'
+import { useAuth } from '../contexts/AuthContext'
+import { useNotification } from '../contexts/NotificationContext'
 
 const FILTERS = [
   { key: 'hoy', label: 'Hoy' },
@@ -27,11 +30,14 @@ export default function SalesHistoryPage() {
   const [search, setSearch] = useState('')
   const [selectedSale, setSelectedSale] = useState(null)
   const [page, setPage] = useState(1)
+  const [voidTarget, setVoidTarget] = useState(null)
+  const { currentUser, can } = useAuth()
+  const { notify } = useNotification()
 
   const loadSales = async () => {
     setLoading(true)
     const { start, end } = getDateRange(filter)
-    const data = await fetchSales({ startDate: start, endDate: end, searchInvoice: search })
+    const data = await fetchSales({ startDate: start, endDate: end, searchInvoice: search, includeCancelled: true })
     setSales(data)
     setLoading(false)
   }
@@ -50,6 +56,10 @@ export default function SalesHistoryPage() {
   const viewSale = async (saleId) => {
     const detail = await fetchSaleById(saleId)
     setSelectedSale(detail)
+  }
+
+  const confirmVoid = async () => {
+    try { await voidSale(voidTarget.id, 'Anulada desde historial', currentUser.id); setVoidTarget(null); await loadSales(); notify.success('Venta anulada e inventario restaurado') } catch (err) { notify.error(err.message) }
   }
 
   if (loading) return <Loading />
@@ -92,12 +102,13 @@ export default function SalesHistoryPage() {
               <th>Mesa</th>
               <th>Total</th>
               <th>Pago</th>
+              <th>Estado</th>
               <th>Acciones</th>
             </tr>
           </thead>
           <tbody>
             {sales.length === 0 ? (
-              <tr><td colSpan={6} className="text-muted">Sin ventas en este periodo</td></tr>
+              <tr><td colSpan={7} className="text-muted">Sin ventas en este periodo</td></tr>
             ) : (
               paginatedSales.map((sale) => (
                 <tr key={sale.id}>
@@ -106,10 +117,12 @@ export default function SalesHistoryPage() {
                   <td>{sale.restaurant_tables?.name || '-'}</td>
                   <td>{formatCurrency(sale.total)}</td>
                   <td>{PAYMENT_METHOD_LABELS[sale.payment_method]}</td>
+                  <td><span className={`sale-status sale-status--${sale.status}`}>{sale.status === 'cancelled' ? 'Anulada' : 'Pagada'}</span>{sale.status === 'cancelled' && <small className="void-detail">{sale.void_reason} · {formatDateTime(sale.voided_at)} · {sale.voided_user?.full_name || 'Usuario'}</small>}</td>
                   <td>
                     <Button size="sm" variant="ghost" onClick={() => viewSale(sale.id)}>
                       <Eye size={16} />
                     </Button>
+                    {can('void_sales') && sale.status === 'paid' && <Button size="sm" variant="ghost" onClick={() => setVoidTarget(sale)} title="Anular venta"><Ban size={16} /></Button>}
                   </td>
                 </tr>
               ))
@@ -142,6 +155,7 @@ export default function SalesHistoryPage() {
           />
         )}
       </Modal>
+      <ConfirmModal isOpen={Boolean(voidTarget)} onClose={() => setVoidTarget(null)} onConfirm={confirmVoid} title="Anular venta" message={`¿Anular la factura #${voidTarget?.invoice_number}? El inventario será devuelto.`} confirmText="Anular venta" />
     </div>
   )
 }

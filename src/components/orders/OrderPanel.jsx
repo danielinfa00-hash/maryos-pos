@@ -63,7 +63,7 @@ export default function OrderPanel({
                 <button onClick={() => openNotes(item)} title="Observaciones">
                   <MessageSquare size={16} />
                 </button>
-                <button onClick={() => onRemoveItem(item.id)} className="danger">
+                <button onClick={() => onRemoveItem(item.id)} className="danger" title="Eliminar producto" aria-label={`Eliminar ${item.product_name}`}>
                   <Trash2 size={16} />
                 </button>
               </div>
@@ -77,6 +77,7 @@ export default function OrderPanel({
       </div>
 
       <div className="order-panel__footer">
+        {Number(order?.delivery_fee) > 0 && <div className="order-panel__total"><span>Domicilio</span><strong>{formatCurrency(order.delivery_fee)}</strong></div>}
         <div className="order-panel__total">
           <span>Total</span>
           <strong>{formatCurrency(order?.total || 0)}</strong>

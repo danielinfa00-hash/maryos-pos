@@ -5,6 +5,9 @@ import { NotificationProvider } from './contexts/NotificationContext'
 import { TablesProvider } from './contexts/TablesContext'
 import MainLayout from './layouts/MainLayout'
 import Loading from './components/ui/Loading'
+import ProtectedRoute from './components/auth/ProtectedRoute'
+import LoginPage from './pages/LoginPage'
+import { useAuth } from './contexts/AuthContext'
 
 const DashboardPage = lazy(() => import('./pages/DashboardPage'))
 const TablesPage = lazy(() => import('./pages/TablesPage'))
@@ -21,7 +24,14 @@ function SuspenseWrapper({ children }) {
   return <Suspense fallback={<Loading />}>{children}</Suspense>
 }
 
+function Secured({ permission, children }) {
+  return <ProtectedRoute permission={permission}><SuspenseWrapper>{children}</SuspenseWrapper></ProtectedRoute>
+}
+
 export default function App() {
+  const { currentUser, loading } = useAuth()
+  if (loading) return <Loading />
+  if (!currentUser) return <LoginPage />
   return (
     <BrowserRouter>
       <ThemeProvider>
@@ -29,16 +39,17 @@ export default function App() {
           <TablesProvider>
             <Routes>
               <Route element={<MainLayout />}>
-                <Route index element={<SuspenseWrapper><DashboardPage /></SuspenseWrapper>} />
-                <Route path="mesas" element={<SuspenseWrapper><TablesPage /></SuspenseWrapper>} />
-                <Route path="mesas/:tableId" element={<SuspenseWrapper><TableOrderPage /></SuspenseWrapper>} />
-                <Route path="ventas" element={<SuspenseWrapper><SalesPage /></SuspenseWrapper>} />
-                <Route path="inventario" element={<SuspenseWrapper><InventoryPage /></SuspenseWrapper>} />
-                <Route path="recetas" element={<SuspenseWrapper><RecipesPage /></SuspenseWrapper>} />
-                <Route path="historial" element={<SuspenseWrapper><SalesHistoryPage /></SuspenseWrapper>} />
-                <Route path="caja" element={<SuspenseWrapper><CashPage /></SuspenseWrapper>} />
-                <Route path="estadisticas" element={<SuspenseWrapper><StatisticsPage /></SuspenseWrapper>} />
-                <Route path="configuracion" element={<SuspenseWrapper><SettingsPage /></SuspenseWrapper>} />
+                <Route index element={<Secured permission="dashboard"><DashboardPage /></Secured>} />
+                <Route path="mesas" element={<Secured permission="tables"><TablesPage /></Secured>} />
+                <Route path="mesas/:tableId" element={<Secured permission="tables"><TableOrderPage /></Secured>} />
+                <Route path="pedidos/:orderId" element={<Secured permission="tables"><TableOrderPage /></Secured>} />
+                <Route path="ventas" element={<Secured permission="kitchen"><SalesPage /></Secured>} />
+                <Route path="inventario" element={<Secured permission="inventory"><InventoryPage /></Secured>} />
+                <Route path="recetas" element={<Secured permission="recipes"><RecipesPage /></Secured>} />
+                <Route path="historial" element={<Secured permission="sales_history"><SalesHistoryPage /></Secured>} />
+                <Route path="caja" element={<Secured permission="cash"><CashPage /></Secured>} />
+                <Route path="estadisticas" element={<Secured permission="statistics"><StatisticsPage /></Secured>} />
+                <Route path="configuracion" element={<Secured permission={['products', 'users']}><SettingsPage /></Secured>} />
               </Route>
 
               <Route path="*" element={<Navigate to="/" replace />} />

@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react'
 import { NAV_ITEMS } from '../../utils/constants'
+import { useAuth } from '../../contexts/AuthContext'
 
 const ICONS = {
   LayoutDashboard,
@@ -26,6 +27,8 @@ const ICONS = {
 }
 
 export default function Sidebar({ isOpen, onClose }) {
+  const { can } = useAuth()
+  const visibleItems = NAV_ITEMS.filter((item) => can(item.permission))
   return (
     <>
       {isOpen && <div className="sidebar-overlay" onClick={onClose} />}
@@ -42,7 +45,7 @@ export default function Sidebar({ isOpen, onClose }) {
         </div>
 
         <nav className="sidebar__nav">
-          {NAV_ITEMS.map((item) => {
+          {visibleItems.map((item) => {
             const Icon = ICONS[item.icon]
             return (
               <NavLink
