@@ -9,11 +9,11 @@ CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 -- ------------------------------------------------------------
 -- ENUMS: estados y tipos reutilizables
 -- ------------------------------------------------------------
-CREATE TYPE user_role AS ENUM ('administrador', 'cajero');
+CREATE TYPE user_role AS ENUM ('administrador', 'general', 'cajero');
 CREATE TYPE table_status AS ENUM ('libre', 'ocupada', 'cuenta_solicitada');
 CREATE TYPE order_status AS ENUM ('pendiente', 'preparando', 'entregado', 'cobrado');
 CREATE TYPE sale_status AS ENUM ('open', 'paid', 'cancelled');
-CREATE TYPE payment_method AS ENUM ('efectivo', 'transferencia');
+CREATE TYPE payment_method AS ENUM ('efectivo', 'transferencia', 'mixto');
 CREATE TYPE movement_type AS ENUM ('entrada', 'venta', 'ajuste', 'perdida');
 CREATE TYPE cash_movement_type AS ENUM ('ingreso', 'egreso');
 
@@ -24,7 +24,9 @@ CREATE TABLE users (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   email TEXT NOT NULL UNIQUE,
   full_name TEXT NOT NULL,
-  role user_role NOT NULL DEFAULT 'cajero',
+  role user_role NOT NULL DEFAULT 'general',
+  permissions JSONB NOT NULL DEFAULT '{}',
+  pin_hash TEXT,
   is_active BOOLEAN NOT NULL DEFAULT true,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -112,7 +114,12 @@ CREATE TABLE recipe_items (
 -- ------------------------------------------------------------
 CREATE TABLE orders (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-  table_id UUID NOT NULL REFERENCES restaurant_tables(id) ON DELETE CASCADE,
+  table_id UUID REFERENCES restaurant_tables(id) ON DELETE SET NULL,
+  order_type TEXT NOT NULL DEFAULT 'mesa',
+  customer_name TEXT,
+  customer_phone TEXT,
+  delivery_address TEXT,
+  delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 0,
   status order_status NOT NULL DEFAULT 'pendiente',
   subtotal NUMERIC(12,2) NOT NULL DEFAULT 0,
   total NUMERIC(12,2) NOT NULL DEFAULT 0,
@@ -152,6 +159,15 @@ CREATE TABLE sales (
   subtotal NUMERIC(12,2) NOT NULL DEFAULT 0,
   total NUMERIC(12,2) NOT NULL DEFAULT 0,
   cash_received NUMERIC(12,2),
+  transfer_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  order_type TEXT NOT NULL DEFAULT 'mesa',
+  customer_name TEXT,
+  delivery_fee NUMERIC(12,2) NOT NULL DEFAULT 0,
+  discount_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  tip_amount NUMERIC(12,2) NOT NULL DEFAULT 0,
+  void_reason TEXT,
+  voided_at TIMESTAMPTZ,
+  voided_by UUID REFERENCES users(id) ON DELETE SET NULL,
   change_amount NUMERIC(12,2),
   user_id UUID REFERENCES users(id) ON DELETE SET NULL,
   status sale_status NOT NULL DEFAULT 'paid',
@@ -227,6 +243,16 @@ CREATE TABLE settings (
   key TEXT NOT NULL UNIQUE,
   value JSONB NOT NULL DEFAULT '{}',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE audit_logs (
+  id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+  action TEXT NOT NULL,
+  entity_type TEXT NOT NULL,
+  entity_id TEXT,
+  details JSONB NOT NULL DEFAULT '{}',
+  user_id UUID REFERENCES users(id) ON DELETE SET NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
 
 -- ============================================================

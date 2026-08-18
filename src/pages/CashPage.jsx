@@ -12,12 +12,14 @@ import ConfirmModal from '../components/ui/ConfirmModal'
 import Input from '../components/ui/Input'
 import Loading from '../components/ui/Loading'
 import { useNotification } from '../contexts/NotificationContext'
+import { useAuth } from '../contexts/AuthContext'
 
 export default function CashPage() {
   const [session, setSession] = useState(null)
   const [summary, setSummary] = useState(null)
   const [loading, setLoading] = useState(true)
   const { notify } = useNotification()
+  const { currentUser } = useAuth()
 
   const [openModal, setOpenModal] = useState(false)
   const [closeModal, setCloseModal] = useState(false)
@@ -34,7 +36,7 @@ export default function CashPage() {
 
   const load = async () => {
     setLoading(true)
-    const openSession = await cashService.fetchOpenCashSession()
+    const openSession = await cashService.fetchOpenCashSession(currentUser.id)
     setSession(openSession)
     if (openSession) {
       const sum = await cashService.calculateCashSummary(openSession)
@@ -43,12 +45,12 @@ export default function CashPage() {
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [])
+  useEffect(() => { load() }, [currentUser.id])
 
   const handleOpen = async () => {
     setOpeningCash(true)
     try {
-      await cashService.openCashSession(Number(openingAmount))
+      await cashService.openCashSession(Number(openingAmount), currentUser.id)
       notify.success('Caja abierta')
       setOpenModal(false)
       load()

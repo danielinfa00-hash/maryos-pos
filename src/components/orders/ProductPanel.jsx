@@ -7,6 +7,7 @@ import { Search } from 'lucide-react'
 import * as productsService from '../../services/productsService'
 import { formatCurrency } from '../../utils/formatters'
 import Loading from '../ui/Loading'
+import { getUnavailableProductIds } from '../../services/inventoryService'
 
 export default function ProductPanel({ onAddProduct }) {
   const [categories, setCategories] = useState([])
@@ -14,16 +15,19 @@ export default function ProductPanel({ onAddProduct }) {
   const [selectedCategory, setSelectedCategory] = useState(null)
   const [search, setSearch] = useState('')
   const [loading, setLoading] = useState(true)
+  const [stockBlocked, setStockBlocked] = useState([])
 
   useEffect(() => {
     async function load() {
       setLoading(true)
-      const [cats, prods] = await Promise.all([
+      const [cats, prods, blocked] = await Promise.all([
         productsService.fetchCategories(),
         productsService.fetchProducts(),
+        getUnavailableProductIds(),
       ])
       setCategories(cats)
       setProducts(prods)
+      setStockBlocked(blocked)
       if (cats.length) setSelectedCategory(cats[0].id)
       setLoading(false)
     }
@@ -72,13 +76,13 @@ export default function ProductPanel({ onAddProduct }) {
         {filteredProducts.map((product) => (
           <button
             key={product.id}
-            className={`product-item ${!product.is_available ? 'product-item--soldout' : ''}`}
-            disabled={!product.is_available}
+            className={`product-item ${(!product.is_available || stockBlocked.includes(product.id)) ? 'product-item--soldout' : ''}`}
+            disabled={!product.is_available || stockBlocked.includes(product.id)}
             onClick={() => onAddProduct(product)}
           >
             <span className="product-item__name">{product.name}</span>
             <span className="product-item__price">{formatCurrency(product.price)}</span>
-            {!product.is_available && <span className="product-item__badge">Agotado</span>}
+            {(!product.is_available || stockBlocked.includes(product.id)) && <span className="product-item__badge">Sin stock</span>}
           </button>
         ))}
       </div>

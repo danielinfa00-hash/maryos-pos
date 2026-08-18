@@ -42,9 +42,14 @@ export async function fetchActiveOrderByTable(tableId) {
 }
 
 /** Crea un pedido nuevo al abrir mesa */
-export async function createOrder(tableId) {
+export async function createOrder(tableId = null, options = {}) {
   const record = {
     table_id: tableId,
+    order_type: options.orderType || (tableId ? 'mesa' : 'para_llevar'),
+    customer_name: options.customerName || '',
+    customer_phone: options.customerPhone || '',
+    delivery_address: options.deliveryAddress || '',
+    delivery_fee: Number(options.deliveryFee) || 0,
     status: ORDER_STATUS.PENDING,
     subtotal: 0,
     total: 0,
@@ -60,19 +65,41 @@ export async function createOrder(tableId) {
       .single()
 
     if (error) handleSupabaseError(error, 'createOrder')
-    await updateTable(tableId, { status: TABLE_STATUS.OCCUPIED })
+    if (tableId) await updateTable(tableId, { status: TABLE_STATUS.OCCUPIED })
     return data
   }
 
   const order = insertLocal('orders', { ...record, id: generateId('order') })
-  await updateTable(tableId, { status: TABLE_STATUS.OCCUPIED })
+  if (tableId) await updateTable(tableId, { status: TABLE_STATUS.OCCUPIED })
   return order
 }
 
+export async function fetchOrderById(orderId) {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('orders').select('*, order_items(*)').eq('id', orderId).single()
+    if (error) handleSupabaseError(error, 'fetchOrderById')
+    return data
+  }
+  const order = getLocalTable('orders').find((item) => item.id === orderId)
+  if (!order) return null
+  return { ...order, order_items: getLocalTable('order_items').filter((item) => item.order_id === orderId) }
+}
+
+export async function fetchActiveNonTableOrders() {
+  if (isSupabaseConfigured) {
+    const { data, error } = await supabase.from('orders').select('*, order_items(*)').is('table_id', null).neq('status', ORDER_STATUS.PAID).order('created_at', { ascending: false })
+    if (error) handleSupabaseError(error, 'fetchActiveNonTableOrders')
+    return data || []
+  }
+  const orders = getLocalTable('orders').filter((order) => !order.table_id && order.status !== ORDER_STATUS.PAID)
+  const items = getLocalTable('order_items')
+  return orders.map((order) => ({ ...order, order_items: items.filter((item) => item.order_id === order.id) }))
+}
+
 /** Recalcula totales del pedido */
-function recalculateOrderTotals(items) {
+function recalculateOrderTotals(items, deliveryFee = 0) {
   const subtotal = items.reduce((sum, item) => sum + Number(item.subtotal), 0)
-  return { subtotal, total: subtotal }
+  return { subtotal, total: subtotal + Number(deliveryFee || 0) }
 }
 
 /** Agrega un producto al pedido */
@@ -210,7 +237,7 @@ async function refreshOrderTotals(orderId) {
     items = getLocalTable('order_items').filter((i) => i.order_id === orderId)
   }
 
-  const totals = recalculateOrderTotals(items)
+  const totals = recalculateOrderTotals(items, order?.delivery_fee)
   const itemCount = items.reduce((sum, i) => sum + i.quantity, 0)
 
   if (isSupabaseConfigured) {
